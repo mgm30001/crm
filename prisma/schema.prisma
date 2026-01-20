@@ -1,0 +1,510 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 用户与权限模型
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  password      String
+  name          String
+  role          UserRole  @default(SALES)
+  avatar        String?
+  phone         String?
+  isActive      Boolean   @default(true)
+  lastLoginAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // 关联关系
+  teamId        String?
+  team          Team?     @relation("UserTeam", fields: [teamId], references: [id])
+  managedTeams  Team[]    @relation("TeamManager")
+  ownedCustomers Customer[] @relation("CustomerOwner")
+  ownedDeals     Deal[]     @relation("DealOwner")
+  assignedTasks  Task[]     @relation("TaskAssignee")
+  createdTasks   Task[]     @relation("TaskCreator")
+  activities     Activity[] @relation("ActivityOwner")
+  projects       DecorationProject[] @relation("ProjectOwner")
+  designerProjects DecorationProject[] @relation("ProjectDesigner")
+  contractorProjects DecorationProject[] @relation("ProjectContractor")
+  notifications  Notification[]
+  comments       Comment[]
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  SALES
+  VIEWER
+}
+
+// 团队模型
+model Team {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // 关联关系
+  managerId   String
+  manager     User     @relation("TeamManager", fields: [managerId], references: [id])
+  members     User[]   @relation("UserTeam")
+  customers   Customer[]
+  deals       Deal[]
+  activities  Activity[]
+  projects    DecorationProject[]
+  pipelines   Pipeline[]
+}
+
+// 客户模型
+model Customer {
+  id               String   @id @default(uuid())
+  name             String
+  type             CustomerType @default(INDIVIDUAL)
+  industry         String?
+  phone            String?
+  email            String?
+  website          String?
+  address          String?
+  city             String?
+  source           String?
+  status           CustomerStatus @default(LEAD)
+  score            Int?
+  notes            String?
+  tags             String[]
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  lastContactAt    DateTime?
+
+  // 装修行业特定字段
+  decorationType   DecorationType?
+  propertyType     PropertyType?
+  propertyAddress  String?
+  propertyArea     Float?
+  decorationStyle  String?
+  budget           Float?
+  budgetRange      BudgetRange?
+  expectedStartDate DateTime?
+  expectedEndDate   DateTime?
+
+  // 关联关系
+  ownerId          String
+  owner            User     @relation("CustomerOwner", fields: [ownerId], references: [id])
+  teamId           String?
+  team             Team?    @relation(fields: [teamId], references: [id])
+  contacts         Contact[]
+  deals            Deal[]
+  activities       Activity[]
+  projects         DecorationProject[]
+  preferences      DecorationPreference?
+  comments         Comment[]
+  tasks            Task[]
+}
+
+enum CustomerType {
+  INDIVIDUAL
+  COMPANY
+}
+
+enum CustomerStatus {
+  LEAD
+  PROSPECT
+  QUALIFIED
+  CUSTOMER
+  INACTIVE
+}
+
+// 装修行业特定枚举
+enum DecorationType {
+  FULL_RENOVATION
+  PARTIAL_RENOVATION
+  SOFT_DECORATION
+  HARD_DECORATION
+  DESIGN_ONLY
+  COMMERCIAL
+  OFFICE
+  RETAIL
+  RENOVATION_REPAIR
+}
+
+enum PropertyType {
+  APARTMENT
+  VILLA
+  TOWNHOUSE
+  OFFICE_BUILDING
+  SHOP
+  RESTAURANT
+  HOTEL
+  OTHER
+}
+
+enum BudgetRange {
+  BELOW_50K
+  RANGE_50K_100K
+  RANGE_100K_200K
+  RANGE_200K_500K
+  RANGE_500K_1M
+  ABOVE_1M
+}
+
+// 联系人模型
+model Contact {
+  id          String   @id @default(uuid())
+  name        String
+  title       String?
+  department  String?
+  phone       String?
+  email       String
+  isPrimary   Boolean  @default(false)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // 关联关系
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  deals       Deal[]
+  activities  Activity[]
+}
+
+// 交易模型
+model Deal {
+  id                String   @id @default(uuid())
+  name              String
+  value             Float
+  currency          String   @default("CNY")
+  stage             String
+  probability       Int      @default(0)
+  expectedCloseDate DateTime
+  source            String?
+  notes             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  lastActivityAt    DateTime?
+
+  // 关联关系
+  customerId        String
+  customer          Customer @relation(fields: [customerId], references: [id])
+  contactId         String?
+  contact           Contact? @relation(fields: [contactId], references: [id])
+  ownerId           String
+  owner             User     @relation("DealOwner", fields: [ownerId], references: [id])
+  teamId            String?
+  team              Team?    @relation(fields: [teamId], references: [id])
+  pipelineId        String?
+  pipeline          Pipeline? @relation(fields: [pipelineId], references: [id])
+  activities        Activity[]
+  tasks             Task[]
+  comments          Comment[]
+}
+
+// 管道模型
+model Pipeline {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // 关联关系
+  teamId      String
+  team        Team     @relation(fields: [teamId], references: [id])
+  stages      PipelineStage[]
+  deals       Deal[]
+}
+
+// 管道阶段模型
+model PipelineStage {
+  id          String   @id @default(uuid())
+  name        String
+  order       Int
+  probability Int      @default(0)
+  color       String   @default("#6366f1")
+  isWon       Boolean  @default(false)
+  isLost      Boolean  @default(false)
+
+  // 关联关系
+  pipelineId  String
+  pipeline    Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+}
+
+// 活动模型
+model Activity {
+  id          String   @id @default(uuid())
+  type        ActivityType
+  subject     String
+  description String?
+  dueDate     DateTime?
+  completedAt DateTime?
+  status      ActivityStatus @default(PENDING)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // 关联关系
+  customerId  String?
+  customer    Customer? @relation(fields: [customerId], references: [id])
+  dealId      String?
+  deal        Deal?     @relation(fields: [dealId], references: [id])
+  contactId   String?
+  contact     Contact?  @relation(fields: [contactId], references: [id])
+  ownerId     String
+  owner       User      @relation("ActivityOwner", fields: [ownerId], references: [id])
+  teamId      String?
+  team        Team?     @relation(fields: [teamId], references: [id])
+  tasks       Task[]
+  comments    Comment[]
+}
+
+enum ActivityType {
+  CALL
+  EMAIL
+  MEETING
+  TASK
+  NOTE
+  DEMO
+  PROPOSAL
+}
+
+enum ActivityStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+// 任务模型
+model Task {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  type        TaskType @default(OTHER)
+  priority    TaskPriority @default(MEDIUM)
+  status      TaskStatus @default(TODO)
+  dueDate     DateTime?
+  reminderAt  DateTime?
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // 关联关系
+  assigneeId  String?
+  assignee    User?    @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  ownerId     String
+  owner       User     @relation("TaskCreator", fields: [ownerId], references: [id])
+  customerId  String?
+  customer    Customer? @relation(fields: [customerId], references: [id])
+  dealId      String?
+  deal        Deal?     @relation(fields: [dealId], references: [id])
+  activityId  String?
+  activity    Activity? @relation(fields: [activityId], references: [id])
+  parentId    String?
+  parent      Task?     @relation("SubTasks", fields: [parentId], references: [id])
+  subtasks    Task[]    @relation("SubTasks")
+  comments    Comment[]
+}
+
+enum TaskType {
+  FOLLOW_UP
+  PROPOSAL
+  DEMO
+  NEGOTIATION
+  ONBOARDING
+  SUPPORT
+  OTHER
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  REVIEW
+  DONE
+  BLOCKED
+}
+
+// 装修项目模型
+model DecorationProject {
+  id               String   @id @default(uuid())
+  name             String
+  type             DecorationType
+  propertyType     PropertyType
+  propertyAddress  String
+  propertyArea     Float
+  decorationStyle  String?
+  budget           Float
+  budgetRange      BudgetRange
+  status           ProjectStatus @default(PLANNING)
+  stage            ProjectStage @default(MEASUREMENT)
+  progress         Int      @default(0)
+  startDate        DateTime?
+  expectedEndDate  DateTime?
+  actualEndDate    DateTime?
+  notes            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // 关联关系
+  customerId       String
+  customer         Customer @relation(fields: [customerId], references: [id])
+  ownerId          String
+  owner            User     @relation("ProjectOwner", fields: [ownerId], references: [id])
+  teamId           String?
+  team             Team?    @relation(fields: [teamId], references: [id])
+  designerId       String?
+  designer         User?    @relation("ProjectDesigner", fields: [designerId], references: [id])
+  contractorId     String?
+  contractor       User?    @relation("ProjectContractor", fields: [contractorId], references: [id])
+  
+  materialLists    MaterialList[]
+  progressRecords  ProjectProgress[]
+  comments         Comment[]
+}
+
+enum ProjectStatus {
+  PLANNING
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum ProjectStage {
+  MEASUREMENT
+  DESIGN
+  QUOTATION
+  CONTRACT
+  DEMOLITION
+  WATER_ELECTRIC
+  TILING
+  CARPENTRY
+  PAINTING
+  INSTALLATION
+  ACCEPTANCE
+  COMPLETED
+}
+
+// 材料清单模型
+model MaterialList {
+  id          String   @id @default(uuid())
+  items       Json
+  totalAmount Float
+  status      MaterialListStatus @default(DRAFT)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  approvedAt  DateTime?
+
+  // 关联关系
+  projectId   String
+  project     DecorationProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy   String
+  approvedBy  String?
+}
+
+enum MaterialListStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  ORDERED
+  PARTIAL_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+// 项目进度记录模型
+model ProjectProgress {
+  id          String   @id @default(uuid())
+  stage       ProjectStage
+  progress    Int
+  startDate   DateTime?
+  endDate     DateTime?
+  photos      String[]
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  // 关联关系
+  projectId   String
+  project     DecorationProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  recordedBy  String
+}
+
+// 客户装修偏好模型
+model DecorationPreference {
+  id               String   @id @default(uuid())
+  stylePreferences String[]
+  colorPreferences String[]
+  budgetRange      BudgetRange
+  mustHaveFeatures String[]
+  avoidFeatures    String[]
+  timeline         String
+  specialRequirements String?
+  inspirationImages String[]
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // 关联关系
+  customerId       String   @unique
+  customer         Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+}
+
+// 通知模型
+model Notification {
+  id        String   @id @default(uuid())
+  type      NotificationType
+  title     String
+  message   String
+  data      Json?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // 关联关系
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum NotificationType {
+  DEAL_STAGE_CHANGE
+  TASK_ASSIGNED
+  TASK_DUE
+  ACTIVITY_REMINDER
+  MENTION
+  SYSTEM
+}
+
+// 评论模型
+model Comment {
+  id        String   @id @default(uuid())
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // 关联关系
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  customerId String?
+  customer  Customer? @relation(fields: [customerId], references: [id])
+  dealId    String?
+  deal      Deal?     @relation(fields: [dealId], references: [id])
+  taskId    String?
+  task      Task?     @relation(fields: [taskId], references: [id])
+  activityId String?
+  activity  Activity? @relation(fields: [activityId], references: [id])
+  projectId String?
+  project   DecorationProject? @relation(fields: [projectId], references: [id])
+}
