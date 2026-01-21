@@ -13,7 +13,9 @@ import {
   CheckCircle2,
   AlertCircle,
   ArrowUpRight,
-  ArrowDownRight
+  ArrowDownRight,
+  FolderKanban,
+  Settings
 } from 'lucide-react'
 
 interface DashboardStats {
@@ -375,11 +377,32 @@ export default function DashboardPage() {
               <span className="text-sm font-medium text-gray-700">任务管理</span>
             </Link>
             <Link 
+              href="/projects" 
+              className="flex flex-col items-center p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+            >
+              <FolderKanban className="w-8 h-8 text-primary-600 mb-2" />
+              <span className="text-sm font-medium text-gray-700">项目管理</span>
+            </Link>
+            <Link 
               href="/reports" 
               className="flex flex-col items-center p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
             >
               <TrendingUp className="w-8 h-8 text-info-600 mb-2" />
               <span className="text-sm font-medium text-gray-700">数据报表</span>
+            </Link>
+            <Link 
+              href="/users" 
+              className="flex flex-col items-center p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+            >
+              <Settings className="w-8 h-8 text-gray-600 mb-2" />
+              <span className="text-sm font-medium text-gray-700">用户管理</span>
+            </Link>
+            <Link 
+              href="/finance" 
+              className="flex flex-col items-center p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+            >
+              <DollarSign className="w-8 h-8 text-green-600 mb-2" />
+              <span className="text-sm font-medium text-gray-700">财务管理</span>
             </Link>
           </div>
         </div>

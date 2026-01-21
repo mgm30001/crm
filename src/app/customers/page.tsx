@@ -15,8 +15,19 @@ import {
   MapPin,
   Calendar,
   Building2,
-  User
+  User,
+  FolderKanban
 } from 'lucide-react'
+
+interface Project {
+  id: string
+  name: string
+  status: string
+  stage: string
+  progress: number
+  startDate: string | null
+  expectedEndDate: string | null
+}
 
 interface Customer {
   id: string
@@ -34,6 +45,7 @@ interface Customer {
   owner: {
     name: string
   }
+  projects: Project[]
   createdAt: string
   updatedAt: string
 }
@@ -42,12 +54,10 @@ interface CustomerResponse {
   success: boolean
   data?: {
     customers: Customer[]
-    pagination: {
-      page: number
-      limit: number
-      total: number
-      totalPages: number
-    }
+    total: number
+    page: number
+    limit: number
+    totalPages: number
   }
   error?: string
 }
@@ -66,6 +76,9 @@ export default function CustomersPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
+  const [projectStatusFilter, setProjectStatusFilter] = useState('')
+  const [sortBy, setSortBy] = useState('createdAt')
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
   const [pagination, setPagination] = useState({
     page: 1,
     limit: 10,
@@ -99,7 +112,7 @@ export default function CustomersPage() {
       }
     }
     fetchCustomers()
-  }, [statusFilter, typeFilter])
+  }, [statusFilter, typeFilter, projectStatusFilter, sortBy, sortOrder])
 
   const fetchCustomers = async () => {
     // 确保 pagination 有值
@@ -110,10 +123,13 @@ export default function CustomersPage() {
       const params = new URLSearchParams({
         page: currentPagination.page.toString(),
         limit: currentPagination.limit.toString(),
+        sortBy,
+        sortOrder,
       })
       
       if (statusFilter) params.append('status', statusFilter)
       if (typeFilter) params.append('type', typeFilter)
+      if (projectStatusFilter) params.append('projectStatus', projectStatusFilter)
       if (searchTerm) params.append('search', searchTerm)
 
       // 获取认证令牌
@@ -128,7 +144,12 @@ export default function CustomersPage() {
 
       if (data.success && data.data) {
         setCustomers(data.data.customers)
-        setPagination(data.data.pagination)
+        setPagination({
+          page: data.data.page,
+          limit: data.data.limit,
+          total: data.data.total,
+          totalPages: data.data.totalPages,
+        })
       }
     } catch (error) {
       console.error('获取客户列表失败:', error)
@@ -146,8 +167,12 @@ export default function CustomersPage() {
           city: '北京',
           decorationType: 'FULL_RENOVATION',
           budget: 200000,
-          budgetRange: '100K_200K',
+          budgetRange: 'RANGE_100K_200K',
           owner: { name: '销售经理' },
+          projects: [
+            { id: 'p1', name: '张三-公寓装修', status: 'IN_PROGRESS', stage: 'CARPENTRY', progress: 60, startDate: '2024-01-01', expectedEndDate: '2024-03-01' },
+            { id: 'p2', name: '张三-局部翻新', status: 'PLANNING', stage: 'DESIGN', progress: 20, startDate: null, expectedEndDate: null },
+          ],
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         },
@@ -163,8 +188,11 @@ export default function CustomersPage() {
           city: '上海',
           decorationType: 'OFFICE',
           budget: 500000,
-          budgetRange: '200K_500K',
+          budgetRange: 'RANGE_200K_500K',
           owner: { name: '销售经理' },
+          projects: [
+            { id: 'p3', name: 'ABC办公室装修', status: 'COMPLETED', stage: 'ACCEPTANCE', progress: 100, startDate: '2023-06-01', expectedEndDate: '2023-09-01' },
+          ],
           createdAt: new Date(Date.now() - 86400000).toISOString(),
           updatedAt: new Date(Date.now() - 86400000).toISOString(),
         },
@@ -180,8 +208,9 @@ export default function CustomersPage() {
           city: '深圳',
           decorationType: 'VILLA',
           budget: 800000,
-          budgetRange: '500K_1M',
+          budgetRange: 'RANGE_500K_1M',
           owner: { name: '销售经理' },
+          projects: [],
           createdAt: new Date(Date.now() - 172800000).toISOString(),
           updatedAt: new Date(Date.now() - 172800000).toISOString(),
         },
@@ -201,6 +230,15 @@ export default function CustomersPage() {
     e.preventDefault()
     setPagination({ ...pagination, page: 1 })
     fetchCustomers()
+  }
+
+  const handleSort = (field: string) => {
+    if (sortBy === field) {
+      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')
+    } else {
+      setSortBy(field)
+      setSortOrder('desc')
+    }
   }
 
   const handleDelete = async (id: string) => {
@@ -258,6 +296,46 @@ export default function CustomersPage() {
     )
   }
 
+  const getProjectStatusBadge = (status: string) => {
+    const styles: Record<string, string> = {
+      PLANNING: 'badge-info',
+      IN_PROGRESS: 'badge-warning',
+      ON_HOLD: 'badge-danger',
+      COMPLETED: 'badge-success',
+      CANCELLED: 'badge-gray',
+    }
+    const labels: Record<string, string> = {
+      PLANNING: '规划中',
+      IN_PROGRESS: '进行中',
+      ON_HOLD: '暂停',
+      COMPLETED: '已完成',
+      CANCELLED: '已取消',
+    }
+    return (
+      <span className={`badge ${styles[status] || 'badge-gray'}`}>
+        {labels[status] || status}
+      </span>
+    )
+  }
+
+  const getProjectStageLabel = (stage: string) => {
+    const labels: Record<string, string> = {
+      MEASUREMENT: '量房',
+      DESIGN: '设计',
+      QUOTATION: '报价',
+      CONTRACT: '合同',
+      DEMOLITION: '拆除',
+      WATER_ELECTRIC: '水电',
+      TILING: '瓦工',
+      CARPENTRY: '木工',
+      PAINTING: '油漆',
+      INSTALLATION: '安装',
+      ACCEPTANCE: '验收',
+      COMPLETED: '完成',
+    }
+    return labels[stage] || stage
+  }
+
   const getTypeBadge = (type: string) => {
     const labels: Record<string, string> = {
       INDIVIDUAL: '个人',
@@ -300,6 +378,7 @@ export default function CustomersPage() {
   }
 
   const formatDate = (dateString: string) => {
+    if (!dateString) return '-'
     return new Date(dateString).toLocaleDateString('zh-CN')
   }
 
@@ -342,7 +421,24 @@ export default function CustomersPage() {
               </div>
             </form>
             
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-4 flex-wrap">
+              <select
+                value={projectStatusFilter}
+                onChange={(e) => {
+                  setProjectStatusFilter(e.target.value)
+                  setPagination({ ...pagination, page: 1 })
+                }}
+                className="border border-gray-300 rounded-lg px-3 py-2 focus:ring-primary-500 focus:border-primary-500"
+                title="按项目状态筛选"
+              >
+                <option value="">全部项目状态</option>
+                <option value="PLANNING">规划中</option>
+                <option value="IN_PROGRESS">进行中</option>
+                <option value="ON_HOLD">暂停</option>
+                <option value="COMPLETED">已完成</option>
+                <option value="CANCELLED">已取消</option>
+              </select>
+
               <select
                 value={statusFilter}
                 onChange={(e) => {
@@ -371,6 +467,28 @@ export default function CustomersPage() {
                 <option value="INDIVIDUAL">个人</option>
                 <option value="COMPANY">企业</option>
               </select>
+
+              <select
+                value={sortBy}
+                onChange={(e) => {
+                  setSortBy(e.target.value)
+                  setPagination({ ...pagination, page: 1 })
+                }}
+                className="border border-gray-300 rounded-lg px-3 py-2 focus:ring-primary-500 focus:border-primary-500"
+                title="排序方式"
+              >
+                <option value="createdAt">创建时间</option>
+                <option value="name">客户名称</option>
+                <option value="projectCount">项目数量</option>
+              </select>
+
+              <button
+                onClick={() => setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')}
+                className="btn btn-outline px-3 py-2"
+                title={sortOrder === 'asc' ? '升序' : '降序'}
+              >
+                {sortOrder === 'asc' ? '↑' : '↓'}
+              </button>
             </div>
           </div>
         </div>
@@ -393,6 +511,7 @@ export default function CustomersPage() {
                       <th>联系方式</th>
                       <th>装修类型</th>
                       <th>预算</th>
+                      <th>项目信息</th>
                       <th>状态</th>
                       <th>负责人</th>
                       <th>创建时间</th>
@@ -454,13 +573,34 @@ export default function CustomersPage() {
                               <p className="font-medium">{formatCurrency(customer.budget)}</p>
                               {customer.budgetRange && (
                                 <p className="text-xs text-gray-500">
-                                  {customer.budgetRange.replace('K', '千').replace('M', '百万')}
+                                  {customer.budgetRange.replace('RANGE_', '').replace('_', '-')}
                                 </p>
                               )}
                             </div>
                           ) : (
                             <span className="text-gray-400">-</span>
                           )}
+                        </td>
+                        <td>
+                          <div className="space-y-1">
+                            <div className="flex items-center text-sm">
+                              <FolderKanban className="w-4 h-4 mr-1 text-gray-400" />
+                              <span className="font-medium">{customer.projects?.length || 0} 个项目</span>
+                            </div>
+                            {customer.projects && customer.projects.length > 0 && (
+                              <div className="text-xs text-gray-500">
+                                {customer.projects.slice(0, 2).map((project) => (
+                                  <div key={project.id} className="flex items-center mt-1">
+                                    <span className="truncate max-w-[120px]">{project.name}</span>
+                                    <span className="ml-1">{getProjectStatusBadge(project.status)}</span>
+                                  </div>
+                                ))}
+                                {customer.projects.length > 2 && (
+                                  <span className="text-gray-400">...</span>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         </td>
                         <td>{getStatusBadge(customer.status)}</td>
                         <td className="text-sm text-gray-600">{customer.owner.name}</td>

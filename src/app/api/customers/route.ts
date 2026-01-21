@@ -35,6 +35,7 @@ export async function GET(request: NextRequest) {
     const ownerId = searchParams.get('ownerId')
     const sortBy = searchParams.get('sortBy') || 'createdAt'
     const sortOrder = (searchParams.get('sortOrder') || 'desc') as 'asc' | 'desc'
+    const projectStatus = searchParams.get('projectStatus')
 
     // 构建查询条件
     const where: Record<string, unknown> = {}
@@ -71,6 +72,27 @@ export async function GET(request: NextRequest) {
       ]
     }
 
+    // 按项目状态筛选
+    if (projectStatus) {
+      where.projects = {
+        some: {
+          status: projectStatus,
+        },
+      }
+    }
+
+    // 构建排序
+    let orderBy: Record<string, unknown> = { [sortBy]: sortOrder }
+    
+    // 如果按项目数量排序
+    if (sortBy === 'projectCount') {
+      orderBy = {
+        projects: {
+          _count: sortOrder,
+        },
+      }
+    }
+
     // 获取客户列表
     const [customers, total] = await Promise.all([
       prisma.customer.findMany({
@@ -84,6 +106,19 @@ export async function GET(request: NextRequest) {
               avatar: true,
             },
           },
+          projects: {
+            select: {
+              id: true,
+              name: true,
+              status: true,
+              stage: true,
+              progress: true,
+              startDate: true,
+              expectedEndDate: true,
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 5,
+          },
           _count: {
             select: {
               contacts: true,
@@ -92,7 +127,7 @@ export async function GET(request: NextRequest) {
             },
           },
         },
-        orderBy: { [sortBy]: sortOrder },
+        orderBy,
         skip: (page - 1) * limit,
         take: limit,
       }),

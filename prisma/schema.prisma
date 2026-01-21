@@ -44,6 +44,8 @@ enum UserRole {
   ADMIN
   MANAGER
   SALES
+  DESIGNER
+  CONTRACTOR
   VIEWER
 }
 
@@ -339,6 +341,58 @@ enum TaskStatus {
   BLOCKED
 }
 
+// 项目主阶段枚举
+enum ProjectPhase {
+  DESIGN
+  CONSTRUCTION
+}
+
+// 设计阶段子阶段枚举
+enum DesignStage {
+  MEASUREMENT
+  SCHEMATIC
+  CONSTRUCTION_DRAWING
+  QUOTATION
+  CONTRACT
+}
+
+// 施工阶段子阶段枚举
+enum ConstructionStage {
+  DEMOLITION
+  WATER_ELECTRIC
+  TILING
+  CARPENTRY
+  PAINTING
+  INSTALLATION
+  ACCEPTANCE
+  COMPLETED
+}
+
+// 项目阶段枚举（兼容旧版本）
+enum ProjectStage {
+  MEASUREMENT
+  SCHEMATIC
+  CONSTRUCTION_DRAWING
+  QUOTATION
+  CONTRACT
+  DEMOLITION
+  WATER_ELECTRIC
+  TILING
+  CARPENTRY
+  PAINTING
+  INSTALLATION
+  ACCEPTANCE
+  COMPLETED
+}
+
+enum ProjectStatus {
+  PLANNING
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
 // 装修项目模型
 model DecorationProject {
   id               String   @id @default(uuid())
@@ -350,7 +404,12 @@ model DecorationProject {
   decorationStyle  String?
   budget           Float
   budgetRange      BudgetRange
+  designFee        Float?   // 设计费
+  constructionFee  Float?   // 工程费
   status           ProjectStatus @default(PLANNING)
+  phase            ProjectPhase @default(DESIGN)
+  designStage      DesignStage?
+  constructionStage ConstructionStage?
   stage            ProjectStage @default(MEASUREMENT)
   progress         Int      @default(0)
   startDate        DateTime?
@@ -375,29 +434,6 @@ model DecorationProject {
   materialLists    MaterialList[]
   progressRecords  ProjectProgress[]
   comments         Comment[]
-}
-
-enum ProjectStatus {
-  PLANNING
-  IN_PROGRESS
-  ON_HOLD
-  COMPLETED
-  CANCELLED
-}
-
-enum ProjectStage {
-  MEASUREMENT
-  DESIGN
-  QUOTATION
-  CONTRACT
-  DEMOLITION
-  WATER_ELECTRIC
-  TILING
-  CARPENTRY
-  PAINTING
-  INSTALLATION
-  ACCEPTANCE
-  COMPLETED
 }
 
 // 材料清单模型
