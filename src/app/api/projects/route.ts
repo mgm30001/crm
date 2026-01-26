@@ -38,6 +38,18 @@ export async function GET(request: NextRequest) {
     const sortBy = searchParams.get('sortBy') || 'createdAt'
     const sortOrder = (searchParams.get('sortOrder') || 'desc') as 'asc' | 'desc'
 
+    // 构建排序条件
+    const getOrderBy = () => {
+      switch (sortBy) {
+        case 'designer':
+          return { designer: { name: sortOrder } }
+        case 'contractor':
+          return { contractor: { name: sortOrder } }
+        default:
+          return { [sortBy]: sortOrder }
+      }
+    }
+
     // 构建查询条件
     const where: Record<string, unknown> = {}
 
@@ -117,7 +129,7 @@ export async function GET(request: NextRequest) {
             },
           },
         },
-        orderBy: { [sortBy]: sortOrder },
+        orderBy: getOrderBy(),
         skip: (page - 1) * limit,
         take: limit,
       }),

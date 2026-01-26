@@ -514,6 +514,8 @@ export default function ProjectsPage() {
                 <option value="createdAt">创建时间</option>
                 <option value="name">项目名称</option>
                 <option value="progress">进度</option>
+                <option value="designer">设计师</option>
+                <option value="contractor">施工负责人</option>
               </select>
 
               <button
@@ -548,7 +550,8 @@ export default function ProjectsPage() {
                       <th>进度</th>
                       <th>预算</th>
                       <th>状态</th>
-                      <th>负责人</th>
+                      <th>设计师</th>
+                      <th>施工负责人</th>
                       <th>操作</th>
                     </tr>
                   </thead>
@@ -620,7 +623,12 @@ export default function ProjectsPage() {
                           </div>
                         </td>
                         <td>{getStatusBadge(project.status)}</td>
-                        <td className="text-sm text-gray-600">{project.owner.name}</td>
+                        <td className="text-sm text-gray-600">
+                          {project.designer?.name || '-'}
+                        </td>
+                        <td className="text-sm text-gray-600">
+                          {project.contractor?.name || '-'}
+                        </td>
                         <td>
                           <div className="flex items-center space-x-2">
                             <Link
