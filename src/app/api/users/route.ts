@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
-import { verifyToken, extractTokenFromHeader } from '@/lib/auth'
+import { verifyToken, extractTokenFromHeader, hashPassword } from '@/lib/auth'
 import { PAGINATION } from '@/lib/constants'
 
 // 获取用户列表
@@ -166,12 +166,15 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // 加密密码
+    const hashedPassword = await hashPassword(body.password)
+
     // 创建用户
     const user = await prisma.user.create({
       data: {
         email: body.email,
         name: body.name,
-        password: body.password,
+        password: hashedPassword,
         role: body.role || 'SALES',
         phone: body.phone || null,
         avatar: body.avatar || null,
